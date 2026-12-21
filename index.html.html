@@ -1,0 +1,279 @@
+<!-- ... existing code ... -->
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- HTML5 QRCode / Barcode Scanner CDN -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <!-- Google Fonts: Inter -->
+<!-- ... existing code ... -->
+                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-barcode absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input id="pos-search" oninput="renderPOSProducts()" onkeydown="handlePOSSearchKeydown(event)" type="text" placeholder="Escaneá código de barras, buscá por nombre o SKU..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+                            <button type="button" onclick="openScannerModal('pos')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition whitespace-nowrap shadow-sm">
+                                <i class="fa-solid fa-camera"></i>
+                                <span>Escanear</span>
+                            </button>
+                            <select id="pos-category" onchange="renderPOSProducts()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="">Todas las categorías</option>
+                            </select>
+                        </div>
+                        <div id="pos-scan-hint" class="hidden text-xs bg-amber-50 border border-amber-200 text-amber-800 px-3.5 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                            <span id="pos-scan-hint-text">Código no encontrado.</span>
+                            <button id="pos-scan-create-btn" type="button" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">Crear producto con este código</button>
+                        </div>
+
+                        <div id="pos-products-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 2xl:grid-cols-4 gap-3.5"></div>
+<!-- ... existing code ... -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Código de barras / SKU *</label>
+                        <div class="flex gap-1.5">
+                            <input id="prod-sku" required type="text" placeholder="Ej: 7790895000997" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-brand-500 uppercase font-mono">
+                            <button type="button" onclick="openScannerModal('product')" title="Escanear con cámara" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm transition flex-shrink-0">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                            <button type="button" onclick="generateInternalBarcode()" title="Generar código interno" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex-shrink-0">
+                                Generar
+                            </button>
+                        </div>
+                    </div>
+<!-- ... existing code ... -->
+    <!-- ==================== MODAL: ESCÁNER DE CÓDIGOS DE BARRA (CÁMARA) ==================== -->
+    <div id="scanner-modal" class="no-print fixed inset-0 z-[55] hidden items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden fade-in">
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-barcode text-brand-400"></i>
+                    <h3 id="scanner-modal-title" class="font-bold text-sm">Escanear Código de Barras</h3>
+                </div>
+                <button type="button" onclick="closeScannerModal()" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-300">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3">
+                <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-950 min-h-[240px]"></div>
+                <p id="scanner-status" class="text-xs text-center text-slate-500">Apuntá la cámara al código de barras del producto.</p>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                        <input id="scanner-sound-toggle" type="checkbox" checked class="rounded border-slate-300 text-brand-600">
+                        Sonido beep al leer
+                    </label>
+                    <button type="button" onclick="closeScannerModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIRMACIÓN GENÉRICO (SIN alert/confirm) ==================== -->
+<!-- ... existing code ... -->
+        // Productos de ejemplo precargados
+        const DEFAULT_PRODUCTS = [
+            { id: 'p1', sku: '7790895000997', name: 'Auriculares Bluetooth Pro', category: 'Tecnología', price: 48500, stock: 14, image: 'https://placehold.co/300x300/312e81/ffffff?text=Auriculares' },
+            { id: 'p2', sku: '7791234567890', name: 'Teclado Mecánico RGB', category: 'Tecnología', price: 82900, stock: 5, image: 'https://placehold.co/300x300/1e293b/38bdf8?text=Teclado+RGB' },
+            { id: 'p3', sku: '7794567890123', name: 'Mouse Inalámbrico Ergonómico', category: 'Tecnología', price: 24500, stock: 22, image: 'https://placehold.co/300x300/0f766e/ffffff?text=Mouse' },
+            { id: 'p4', sku: '7798012345678', name: 'Resma Papel A4 75gr (500h)', category: 'Librería / Oficina', price: 8900, stock: 3, image: 'https://placehold.co/300x300/f1f5f9/334155?text=Resma+A4' },
+            { id: 'p5', sku: '7799876543210', name: 'Silla de Oficina Ergonómica', category: 'Muebles', price: 185000, stock: 0, image: 'https://placehold.co/300x300/475569/ffffff?text=Silla+Oficina' },
+            { id: 'p6', sku: '7790001112223', name: 'Termo Acero Inoxidable 1L', category: 'Hogar', price: 36000, stock: 18, image: 'https://placehold.co/300x300/065f46/ffffff?text=Termo+1L' }
+        ];
+
+        // Variables para escáner de cámara y lector USB/Bluetooth (keyboard wedge)
+        let html5QrCode = null;
+        let scannerTarget = 'pos'; // 'pos' | 'product'
+        let lastScannedCode = '';
+        let lastScannedTime = 0;
+        let wedgeBuffer = '';
+        let wedgeLastKeyTime = 0;
+
+        // Sonido beep usando Web Audio API
+        function playBeep() {
+            const toggle = document.getElementById('scanner-sound-toggle');
+            if (toggle && !toggle.checked) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1050, ctx.currentTime);
+                gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.12);
+            } catch (e) {
+                // Silenciar si el navegador bloquea audio antes de interacción
+            }
+        }
+<!-- ... existing code ... -->
+        // Modal Producto
+        function openProductModal(id = null, presetBarcode = '') {
+            const modal = document.getElementById('product-modal');
+            const form = document.getElementById('product-form');
+            form.reset();
+            clearProductImage();
+<!-- ... existing code ... -->
+            } else {
+                document.getElementById('product-modal-title').textContent = 'Nuevo Producto';
+                document.getElementById('prod-id').value = '';
+                if (presetBarcode) {
+                    document.getElementById('prod-sku').value = presetBarcode.toUpperCase();
+                }
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function generateInternalBarcode() {
+            const randomPart = String(Math.floor(1000000000 + Math.random() * 9000000000));
+            document.getElementById('prod-sku').value = '200' + randomPart;
+            showToast('Código interno generado');
+        }
+<!-- ... existing code ... -->
+        function renderPOSProducts() {
+            const q = (document.getElementById('pos-search').value || '').toLowerCase().trim();
+            const cat = document.getElementById('pos-category').value;
+            const grid = document.getElementById('pos-products-grid');
+<!-- ... existing code ... -->
+        function addToCart(productId) {
+            const p = state.products.find(x => x.id === productId);
+            if (!p || p.stock <= 0) return;
+<!-- ... existing code ... -->
+            renderCart();
+            renderPOSProducts();
+            updateBadges();
+        }
+
+        // Procesar un código escaneado o ingresado con Enter en POS
+        function processScannedBarcode(rawCode) {
+            const code = (rawCode || '').trim().toUpperCase();
+            if (!code) return;
+
+            const hint = document.getElementById('pos-scan-hint');
+            const hintText = document.getElementById('pos-scan-hint-text');
+            const createBtn = document.getElementById('pos-scan-create-btn');
+
+            const product = state.products.find(p => (p.sku || '').trim().toUpperCase() === code);
+            if (product) {
+                hint.classList.add('hidden');
+                const inCart = cart.find(c => c.productId === product.id);
+                const available = product.stock - (inCart ? inCart.qty : 0);
+                if (available <= 0) {
+                    showToast(`Sin stock disponible de "${product.name}"`, 'warning');
+                    return;
+                }
+                addToCart(product.id);
+                playBeep();
+                showToast(`+1 ${product.name} (${code})`);
+                document.getElementById('pos-search').value = '';
+                renderPOSProducts();
+            } else {
+                showToast(`Código "${code}" no encontrado`, 'warning');
+                hintText.textContent = `No existe un producto con el código "${code}".`;
+                createBtn.onclick = () => {
+                    hint.classList.add('hidden');
+                    switchTab('inventory');
+                    openProductModal(null, code);
+                };
+                hint.classList.remove('hidden');
+            }
+        }
+
+        function handlePOSSearchKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const val = e.target.value.trim();
+                if (val) processScannedBarcode(val);
+            }
+        }
+
+        // Escáner con cámara (html5-qrcode)
+        function openScannerModal(target = 'pos') {
+            scannerTarget = target;
+            document.getElementById('scanner-modal-title').textContent =
+                target === 'pos' ? 'Escanear para Vender (POS)' : 'Escanear Código del Producto';
+            document.getElementById('scanner-status').textContent = 'Iniciando cámara...';
+            const modal = document.getElementById('scanner-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (typeof Html5Qrcode === 'undefined') {
+                document.getElementById('scanner-status').textContent = 'No se pudo cargar la librería html5-qrcode. Verificá tu conexión a internet.';
+                return;
+            }
+
+            html5QrCode = new Html5Qrcode('qr-reader');
+            html5QrCode.start(
+                { facingMode: 'environment' },
+                {
+                    fps: 10,
+                    qrbox: { width: 250, height: 150 },
+                    aspectRatio: 1.5
+                },
+                (decodedText) => {
+                    const now = Date.now();
+                    if (decodedText === lastScannedCode && now - lastScannedTime < 1500) return;
+                    lastScannedCode = decodedText;
+                    lastScannedTime = now;
+
+                    playBeep();
+                    if (scannerTarget === 'product') {
+                        document.getElementById('prod-sku').value = decodedText.trim().toUpperCase();
+                        showToast(`Código cargado: ${decodedText}`);
+                        closeScannerModal();
+                    } else {
+                        processScannedBarcode(decodedText);
+                        closeScannerModal();
+                    }
+                },
+                () => {
+                    // Ignorar frames sin código legible
+                }
+            ).then(() => {
+                document.getElementById('scanner-status').textContent = 'Apuntá la cámara al código de barras del producto.';
+            }).catch((err) => {
+                document.getElementById('scanner-status').textContent =
+                    'No se pudo acceder a la cámara. Asegurate de dar permisos y abrir la app desde HTTPS (ej: GitHub Pages).';
+            });
+        }
+
+        function closeScannerModal() {
+            const modal = document.getElementById('scanner-modal');
+            if (html5QrCode) {
+                const instance = html5QrCode;
+                html5QrCode = null;
+                instance.stop().then(() => instance.clear()).catch(() => {});
+            }
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Listener global para lector USB / Bluetooth (keyboard wedge)
+        document.addEventListener('keydown', (e) => {
+            const active = document.activeElement;
+            const isTypingInInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
+            if (isTypingInInput) return;
+
+            const now = Date.now();
+            if (now - wedgeLastKeyTime > 80) {
+                wedgeBuffer = '';
+            }
+            wedgeLastKeyTime = now;
+
+            if (e.key === 'Enter') {
+                if (wedgeBuffer.length >= 4) {
+                    const posVisible = !document.getElementById('view-pos').classList.contains('hidden');
+                    const prodModalOpen = !document.getElementById('product-modal').classList.contains('hidden');
+                    if (prodModalOpen) {
+                        document.getElementById('prod-sku').value = wedgeBuffer.toUpperCase();
+                        playBeep();
+                        showToast(`Código leído: ${wedgeBuffer}`);
+                    } else if (posVisible) {
+                        processScannedBarcode(wedgeBuffer);
+                    }
+                }
+                wedgeBuffer = '';
+            } else if (e.key.length === 1) {
+                wedgeBuffer += e.key;
+            }
+        });
+<!-- ... existing code ... -->
