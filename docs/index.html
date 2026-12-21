@@ -17,15 +17,20 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen">
   <header class="no-print bg-slate-900 text-white sticky top-0 z-30 shadow">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
         <span class="font-bold text-lg tracking-tight">FactuStock AR</span>
         <span id="biz-name-badge" class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-full">Mi Comercio</span>
+        <label class="flex items-center gap-1.5 text-xs bg-slate-800 px-2.5 py-1 rounded-full">
+          <span class="text-slate-400">Vendedor:</span>
+          <select id="header-user-select" onchange="setActiveUser(this.value)" class="bg-transparent text-emerald-300 font-semibold focus:outline-none cursor-pointer"></select>
+        </label>
       </div>
       <nav class="flex flex-wrap gap-2 text-sm">
         <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">Dashboard</button>
         <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">Stock</button>
         <button onclick="switchTab('pos')" data-tab="pos" class="nav-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-medium">POS / Venta</button>
         <button onclick="switchTab('sales')" data-tab="sales" class="nav-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">Comprobantes</button>
+        <button onclick="switchTab('users')" data-tab="users" class="nav-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">Usuarios</button>
         <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">Config</button>
       </nav>
     </div>
@@ -46,7 +51,7 @@
           <p id="kpi-total-revenue" class="text-2xl font-bold mt-1">$0</p>
         </div>
         <div class="bg-white p-4 rounded-2xl shadow-sm border">
-          <p class="text-xs text-slate-500">Unidades en stock</p>
+          <p class="text-xs text-slate-500">Unidades en stock (compartido)</p>
           <p id="kpi-total-units" class="text-2xl font-bold mt-1">0</p>
         </div>
         <div class="bg-white p-4 rounded-2xl shadow-sm border">
@@ -58,6 +63,7 @@
         <button onclick="switchTab('pos')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl font-medium">Nueva Venta</button>
         <button onclick="openProductModal()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl font-medium">+ Agregar Producto</button>
         <button onclick="openScannerModal('inventory')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl font-medium">Escanear Código</button>
+        <button onclick="switchTab('users')" class="bg-slate-200 hover:bg-slate-300 text-slate-900 px-4 py-2.5 rounded-xl font-medium">Gestionar Usuarios</button>
       </div>
     </section>
 
@@ -108,7 +114,10 @@
       </div>
 
       <div class="bg-white p-4 rounded-2xl shadow-sm border space-y-4 h-fit sticky top-20">
-        <h2 class="font-bold text-base">Carrito de Venta</h2>
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-bold text-base">Carrito de Venta</h2>
+          <select id="pos-user-select" onchange="setActiveUser(this.value)" class="border rounded-lg px-2 py-1 text-xs font-medium bg-slate-50"></select>
+        </div>
         <div id="cart-items" class="space-y-2 max-h-72 overflow-y-auto text-sm"></div>
         <div class="space-y-2 border-t pt-3 text-sm">
           <input id="sale-customer" placeholder="Cliente (opcional)" class="w-full border rounded-xl px-3 py-2" />
@@ -132,7 +141,29 @@
 
     <!-- COMPROBANTES / VENTAS -->
     <section id="tab-sales" class="tab-panel hidden space-y-3">
+      <div class="bg-white p-3 rounded-2xl shadow-sm border flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span class="font-medium text-slate-600">Historial de ventas (todos los usuarios)</span>
+        <select id="sales-user-filter" onchange="renderSales()" class="border rounded-xl px-3 py-1.5">
+          <option value="">Todos los usuarios</option>
+        </select>
+      </div>
       <div id="sales-list" class="space-y-3"></div>
+    </section>
+
+    <!-- USUARIOS (SOLO VENTAS) -->
+    <section id="tab-users" class="tab-panel hidden space-y-4 max-w-3xl">
+      <div class="bg-white p-5 rounded-2xl shadow-sm border space-y-3">
+        <div>
+          <h2 class="font-bold text-lg">Usuarios de Venta</h2>
+          <p class="text-xs text-slate-500">Solo sirven para identificar quién genera cada venta y filtrar comprobantes. El stock es único y compartido para todos.</p>
+        </div>
+        <form onsubmit="addUser(event)" class="flex flex-wrap gap-2 text-sm">
+          <input id="new-user-name" required placeholder="Nombre del usuario (ej: Usuario 3, Lucía...)" class="border rounded-xl px-3 py-2 flex-1 min-w-[200px]" />
+          <input id="new-user-tag" placeholder="Puesto / Turno (opcional)" class="border rounded-xl px-3 py-2 w-48" />
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl font-medium">Agregar usuario</button>
+        </form>
+      </div>
+      <div id="users-list" class="space-y-2"></div>
     </section>
 
     <!-- CONFIG -->
@@ -202,10 +233,14 @@
 
   <script>
     const STORAGE_KEY = 'factustock_ar_v1';
+    const DEFAULT_USERS = [
+      { id: 'u1', name: 'Usuario 1', tag: 'Mostrador' },
+      { id: 'u2', name: 'Usuario 2', tag: 'Ventas' }
+    ];
     const DEFAULT_PRODUCTS = [
       { id: 'p1', sku: '7790895000997', name: 'Auriculares Bluetooth Pro', category: 'Tecnología', price: 48500, stock: 14, image: '' },
       { id: 'p2', sku: '7791234567890', name: 'Teclado Mecánico RGB', category: 'Tecnología', price: 82900, stock: 5, image: '' },
-      { id: 'p3', sku: '7794567890123', name: 'Resma Papel A4 75gr', category: 'Librería', price: 8900, stock: 22, image: '' }
+      { id: 'p3', sku: '7794567890123', name: 'Lapiceras Pack x15', category: 'Librería', price: 2500, stock: 15, image: '' }
     ];
 
     let state = loadState();
@@ -218,18 +253,98 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const users = Array.isArray(parsed.users) && parsed.users.length ? parsed.users : DEFAULT_USERS;
+          const activeUserId = users.some(u => u.id === parsed.activeUserId) ? parsed.activeUserId : users[0].id;
+          return {
+            settings: parsed.settings || { name: 'Mi Comercio', cuit: '', address: '' },
+            products: Array.isArray(parsed.products) ? parsed.products : DEFAULT_PRODUCTS,
+            sales: Array.isArray(parsed.sales) ? parsed.sales : [],
+            users,
+            activeUserId
+          };
+        }
       } catch (e) {}
       return {
         settings: { name: 'Mi Comercio', cuit: '', address: '' },
         products: DEFAULT_PRODUCTS,
-        sales: []
+        sales: [],
+        users: DEFAULT_USERS,
+        activeUserId: DEFAULT_USERS[0].id
       };
     }
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       updateBadges();
+    }
+
+    function getActiveUser() {
+      return state.users.find(u => u.id === state.activeUserId) || state.users[0] || { id: 'u1', name: 'Usuario 1', tag: '' };
+    }
+
+    function setActiveUser(userId) {
+      if (!state.users.some(u => u.id === userId)) return;
+      state.activeUserId = userId;
+      saveState();
+      renderUsers();
+      showToast('Vendedor activo: ' + getActiveUser().name);
+    }
+
+    function addUser(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('new-user-name');
+      const tagInput = document.getElementById('new-user-tag');
+      const name = nameInput.value.trim();
+      if (!name) return;
+      const newUser = {
+        id: 'u_' + Date.now(),
+        name,
+        tag: tagInput.value.trim() || 'Ventas'
+      };
+      state.users.push(newUser);
+      state.activeUserId = newUser.id;
+      saveState();
+      nameInput.value = '';
+      tagInput.value = '';
+      renderUsers();
+      showToast('Usuario agregado y seleccionado');
+    }
+
+    function removeUser(userId) {
+      if (state.users.length <= 1) return showToast('Debe quedar al menos un usuario');
+      if (!confirm('¿Quitar este usuario de venta? Sus ventas históricas se conservan.')) return;
+      state.users = state.users.filter(u => u.id !== userId);
+      if (state.activeUserId === userId) state.activeUserId = state.users[0].id;
+      saveState();
+      renderUsers();
+      renderSales();
+    }
+
+    function renderUsers() {
+      const container = document.getElementById('users-list');
+      if (!container) return;
+      container.innerHTML = state.users.map(u => {
+        const userSales = state.sales.filter(s => !s.cancelled && s.sellerId === u.id);
+        const userTotal = userSales.reduce((a, b) => a + b.total, 0);
+        const isActive = u.id === state.activeUserId;
+        return `
+          <div class="bg-white p-4 rounded-2xl shadow-sm border flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <p class="font-bold">${u.name}</p>
+                ${isActive ? '<span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">Activo</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-500">${u.tag || 'Ventas'} · ${userSales.length} ventas · ${fmtMoney(userTotal)}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              ${!isActive ? `<button onclick="setActiveUser('${u.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs">Usar para vender</button>` : ''}
+              <button onclick="removeUser('${u.id}')" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs">Quitar</button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function fmtMoney(n) {
@@ -269,11 +384,24 @@
       if (tab === 'inventory') renderInventory();
       if (tab === 'pos') { renderPOSProducts(); renderCart(); }
       if (tab === 'sales') renderSales();
+      if (tab === 'users') renderUsers();
       if (tab === 'settings') loadSettingsForm();
     }
 
     function updateBadges() {
       document.getElementById('biz-name-badge').textContent = state.settings.name || 'Mi Comercio';
+      const options = state.users.map(u => `<option value="${u.id}" ${u.id === state.activeUserId ? 'selected' : ''}>${u.name}</option>`).join('');
+      const headerSel = document.getElementById('header-user-select');
+      const posSel = document.getElementById('pos-user-select');
+      if (headerSel) headerSel.innerHTML = options;
+      if (posSel) posSel.innerHTML = options;
+
+      const filterSel = document.getElementById('sales-user-filter');
+      if (filterSel) {
+        const prev = filterSel.value;
+        filterSel.innerHTML = '<option value="">Todos los usuarios</option>' +
+          state.users.map(u => `<option value="${u.id}" ${u.id === prev ? 'selected' : ''}>${u.name}</option>`).join('');
+      }
     }
 
     function renderDashboard() {
@@ -410,11 +538,8 @@
         stock: Number(document.getElementById('prod-stock').value || 0),
         image: document.getElementById('prod-image').value.trim()
       };
-      if (id) {
-        state.products = state.products.map(p => p.id === id ? data : p);
-      } else {
-        state.products.unshift(data);
-      }
+      if (id) state.products = state.products.map(p => p.id === id ? data : p);
+      else state.products.unshift(data);
       saveState();
       closeProductModal();
       renderInventory();
@@ -533,11 +658,14 @@
         const prod = state.products.find(p => p.id === item.productId);
         prod.stock -= item.qty;
       }
+      const seller = getActiveUser();
       const subtotal = cart.reduce((a, b) => a + b.price * b.qty, 0);
       const discount = Math.max(0, Number(document.getElementById('sale-discount').value || 0));
       const sale = {
         id: 'V-' + String(state.sales.length + 1).padStart(5, '0'),
         date: new Date().toISOString(),
+        sellerId: seller.id,
+        sellerName: seller.name,
         customer: document.getElementById('sale-customer').value.trim() || 'Consumidor Final',
         payment: document.getElementById('sale-payment').value,
         items: JSON.parse(JSON.stringify(cart)),
@@ -553,16 +681,19 @@
       saveState();
       renderCart();
       renderPOSProducts();
-      showToast('Venta ' + sale.id + ' registrada');
+      renderDashboard();
+      showToast(`Venta ${sale.id} por ${seller.name}`);
       printDocument(sale.id, 'comprobante');
     }
 
     function renderSales() {
-      document.getElementById('sales-list').innerHTML = state.sales.map(s => `
+      const filterUser = document.getElementById('sales-user-filter')?.value || '';
+      const filtered = state.sales.filter(s => !filterUser || s.sellerId === filterUser);
+      document.getElementById('sales-list').innerHTML = filtered.map(s => `
         <div class="bg-white p-4 rounded-2xl shadow-sm border flex flex-wrap justify-between items-center gap-3">
           <div>
             <p class="font-bold">${s.id} ${s.cancelled ? '<span class="text-rose-600 text-xs">(ANULADA)</span>' : ''}</p>
-            <p class="text-xs text-slate-500">${new Date(s.date).toLocaleString('es-AR')} · ${s.customer} · ${s.payment}</p>
+            <p class="text-xs text-slate-500">${new Date(s.date).toLocaleString('es-AR')} · <strong>${s.sellerName || 'Usuario'}</strong> · ${s.customer} · ${s.payment}</p>
           </div>
           <div class="flex items-center gap-2">
             <span class="font-bold mr-2">${fmtMoney(s.total)}</span>
@@ -576,7 +707,7 @@
 
     function cancelSale(id) {
       const s = state.sales.find(x => x.id === id);
-      if (!s || s.cancelled || !confirm('¿Anular venta y devolver stock?')) return;
+      if (!s || s.cancelled || !confirm('¿Anular venta y devolver stock compartido?')) return;
       for (const item of s.items) {
         const p = state.products.find(x => x.id === item.productId);
         if (p) p.stock += item.qty;
@@ -604,7 +735,7 @@
             <p class="text-xs">${s.id} · ${new Date(s.date).toLocaleDateString('es-AR')}</p>
           </div>
         </div>
-        <p class="text-sm mb-3"><strong>Cliente:</strong> ${s.customer} ${!isRemito ? `· <strong>Pago:</strong> ${s.payment}` : ''}</p>
+        <p class="text-sm mb-3"><strong>Vendedor:</strong> ${s.sellerName || 'Usuario'} · <strong>Cliente:</strong> ${s.customer} ${!isRemito ? `· <strong>Pago:</strong> ${s.payment}` : ''}</p>
         <table class="w-full text-sm border-collapse mb-4">
           <thead>
             <tr class="border-b">
@@ -705,9 +836,17 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          state = JSON.parse(reader.result);
+          const imported = JSON.parse(reader.result);
+          state = {
+            settings: imported.settings || state.settings,
+            products: Array.isArray(imported.products) ? imported.products : state.products,
+            sales: Array.isArray(imported.sales) ? imported.sales : state.sales,
+            users: Array.isArray(imported.users) && imported.users.length ? imported.users : state.users,
+            activeUserId: imported.activeUserId || state.activeUserId
+          };
           saveState();
           renderDashboard();
+          renderUsers();
           showToast('Respaldo importado');
         } catch (err) { showToast('Archivo JSON inválido'); }
       };
